@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HN リーダー</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #1a1a2e;
+      color: #e0e0e0;
+      font-family: sans-serif;
+      min-height: 100vh;
+    }
+
+    header {
+      background: #16213e;
+      border-bottom: 2px solid #ff6600;
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ff6600;
+      letter-spacing: 0.03em;
+    }
+
+    header a {
+      margin-left: auto;
+      font-size: 13px;
+      color: #888;
+      text-decoration: none;
+    }
+
+    header a:hover {
+      color: #aaa;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 16px 24px 0;
+      overflow-x: auto;
+    }
+
+    .tab {
+      padding: 8px 18px;
+      border: none;
+      border-radius: 6px 6px 0 0;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: bold;
+      background: #222244;
+      color: #aaa;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .tab:hover {
+      background: #2a2a55;
+      color: #ccc;
+    }
+
+    .tab.active {
+      background: #ff6600;
+      color: #fff;
+    }
+
+    .stories {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 16px 32px;
+    }
+
+    .story-card {
+      display: flex;
+      gap: 14px;
+      padding: 16px 0;
+      border-bottom: 1px solid #222244;
+      align-items: flex-start;
+    }
+
+    .rank {
+      font-size: 15px;
+      color: #555;
+      min-width: 28px;
+      text-align: right;
+      padding-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .story-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .story-title {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.4;
+      margin-bottom: 6px;
+    }
+
+    .story-title a {
+      color: #e0e0e0;
+      text-decoration: none;
+    }
+
+    .story-title a:hover {
+      color: #ff6600;
+    }
+
+    .domain {
+      font-size: 12px;
+      color: #666;
+      margin-left: 6px;
+      font-weight: normal;
+    }
+
+    .story-meta {
+      font-size: 13px;
+      color: #666;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .score {
+      color: #ff6600;
+      font-weight: bold;
+    }
+
+    .comments-link {
+      color: #4A9EFF;
+      text-decoration: none;
+    }
+
+    .comments-link:hover {
+      color: #7abfff;
+      text-decoration: underline;
+    }
+
+    /* Skeleton loader */
+    .skeleton-card {
+      display: flex;
+      gap: 14px;
+      padding: 16px 0;
+      border-bottom: 1px solid #222244;
+    }
+
+    .skeleton-rank {
+      width: 28px;
+      height: 18px;
+      background: #222244;
+      border-radius: 4px;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    .skeleton-body {
+      flex: 1;
+    }
+
+    .skeleton-title {
+      height: 18px;
+      background: #222244;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    .skeleton-title.short {
+      width: 60%;
+    }
+
+    .skeleton-meta {
+      height: 13px;
+      width: 40%;
+      background: #222244;
+      border-radius: 4px;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 0.4; }
+      50% { opacity: 0.8; }
+    }
+
+    .error-msg {
+      text-align: center;
+      color: #e74c3c;
+      padding: 48px 16px;
+      font-size: 15px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>&#9650; HN リーダー</h1>
+    <a href="index.html">&#8592; ホームへ</a>
+  </header>
+
+  <div class="tabs" id="tabs"></div>
+
+  <div class="stories" id="stories"></div>
+
+  <script>
+    const API = 'https://hacker-news.firebaseio.com/v0';
+    const STORY_COUNT = 30;
+
+    const CATEGORIES = [
+      { key: 'topstories',  label: 'Top' },
+      { key: 'newstories',  label: 'New' },
+      { key: 'beststories', label: 'Best' },
+      { key: 'askstories',  label: 'Ask' },
+      { key: 'showstories', label: 'Show' },
+      { key: 'jobstories',  label: 'Jobs' },
+    ];
+
+    let currentCategory = 'topstories';
+    let abortController = null;
+
+    function timeAgo(unixSec) {
+      const diff = Math.floor(Date.now() / 1000) - unixSec;
+      if (diff < 60)   return `${diff}秒前`;
+      if (diff < 3600) return `${Math.floor(diff / 60)}分前`;
+      if (diff < 86400) return `${Math.floor(diff / 3600)}時間前`;
+      return `${Math.floor(diff / 86400)}日前`;
+    }
+
+    function getDomain(url) {
+      if (!url) return null;
+      try {
+        return new URL(url).hostname.replace(/^www\./, '');
+      } catch {
+        return null;
+      }
+    }
+
+    function renderTabs() {
+      const tabsEl = document.getElementById('tabs');
+      tabsEl.innerHTML = CATEGORIES.map(cat => `
+        <button class="tab${cat.key === currentCategory ? ' active' : ''}"
+                onclick="loadCategory('${cat.key}')">
+          ${cat.label}
+        </button>
+      `).join('');
+    }
+
+    function renderSkeletons() {
+      const storiesEl = document.getElementById('stories');
+      storiesEl.innerHTML = Array.from({ length: 10 }, (_, i) => `
+        <div class="skeleton-card">
+          <div class="skeleton-rank"></div>
+          <div class="skeleton-body">
+            <div class="skeleton-title${i % 3 === 1 ? ' short' : ''}"></div>
+            <div class="skeleton-meta"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderStories(items) {
+      const storiesEl = document.getElementById('stories');
+      storiesEl.innerHTML = items.map((item, i) => {
+        if (!item || item.deleted || item.dead) return '';
+        const domain = getDomain(item.url);
+        const hnUrl = `https://news.ycombinator.com/item?id=${item.id}`;
+        const titleUrl = item.url || hnUrl;
+        return `
+          <div class="story-card">
+            <span class="rank">${i + 1}</span>
+            <div class="story-body">
+              <div class="story-title">
+                <a href="${titleUrl}" target="_blank" rel="noopener">${item.title}</a>
+                ${domain ? `<span class="domain">(${domain})</span>` : ''}
+              </div>
+              <div class="story-meta">
+                <span class="score">&#9650; ${item.score ?? 0}pt</span>
+                <span>${item.by ?? '不明'}</span>
+                <span>${item.time ? timeAgo(item.time) : ''}</span>
+                <a class="comments-link" href="${hnUrl}" target="_blank" rel="noopener">
+                  ${item.descendants != null ? `&#128172; ${item.descendants}件のコメント` : 'コメントを見る'}
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function loadCategory(key) {
+      if (abortController) abortController.abort();
+      abortController = new AbortController();
+      const signal = abortController.signal;
+
+      currentCategory = key;
+      renderTabs();
+      renderSkeletons();
+
+      try {
+        const res = await fetch(`${API}/${key}.json`, { signal });
+        const ids = await res.json();
+        const top = ids.slice(0, STORY_COUNT);
+
+        const items = await Promise.all(
+          top.map(id =>
+            fetch(`${API}/item/${id}.json`, { signal })
+              .then(r => r.json())
+              .catch(() => null)
+          )
+        );
+
+        if (signal.aborted) return;
+        renderStories(items);
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+        document.getElementById('stories').innerHTML =
+          '<p class="error-msg">記事の読み込みに失敗しました。しばらくして再試行してください。</p>';
+      }
+    }
+
+    loadCategory(currentCategory);
+  </script>
+</body>
+</html>

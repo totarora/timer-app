@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ストップウォッチ</title>
+  <title>アプリ一覧</title>
   <style>
     * {
       margin: 0;
@@ -15,128 +15,98 @@
       background: #1a1a2e;
       color: #e0e0e0;
       font-family: sans-serif;
-      display: flex;
-      justify-content: center;
-      align-items: center;
       min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
     }
 
-    .container {
+    h1 {
+      font-size: 28px;
+      color: #4A9EFF;
+      margin-bottom: 8px;
       text-align: center;
     }
 
-    .display {
-      font-family: 'Courier New', Courier, monospace;
-      font-size: clamp(48px, 12vw, 120px);
-      font-weight: bold;
-      color: #4A9EFF;
-      letter-spacing: 0.05em;
+    p {
+      color: #666;
+      font-size: 14px;
       margin-bottom: 48px;
-      text-shadow: 0 0 30px rgba(74, 158, 255, 0.4);
+      text-align: center;
     }
 
-    .buttons {
+    .apps {
       display: flex;
-      gap: 20px;
+      gap: 24px;
+      flex-wrap: wrap;
       justify-content: center;
     }
 
-    button {
-      padding: 14px 40px;
-      font-size: 18px;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
+    .app-card {
+      background: #16213e;
+      border: 1px solid #222244;
+      border-radius: 12px;
+      padding: 32px 28px;
+      width: 220px;
+      text-decoration: none;
+      color: inherit;
+      transition: border-color 0.2s, transform 0.15s;
+      text-align: center;
+    }
+
+    .app-card:hover {
+      border-color: #4A9EFF;
+      transform: translateY(-3px);
+    }
+
+    .app-card.hn:hover {
+      border-color: #ff6600;
+    }
+
+    .app-icon {
+      font-size: 40px;
+      margin-bottom: 14px;
+    }
+
+    .app-name {
+      font-size: 17px;
       font-weight: bold;
-      transition: transform 0.1s, opacity 0.1s;
-      min-width: 130px;
+      margin-bottom: 8px;
     }
 
-    button:active {
-      transform: scale(0.96);
+    .app-desc {
+      font-size: 13px;
+      color: #666;
+      line-height: 1.5;
     }
 
-    #startStopBtn {
-      background: #2ecc71;
-      color: #fff;
+    .app-card.hn .app-name {
+      color: #ff6600;
     }
 
-    #startStopBtn.running {
-      background: #e74c3c;
-    }
-
-    #resetBtn {
-      background: #444466;
-      color: #ccc;
-    }
-
-    #resetBtn:hover {
-      background: #555577;
+    .app-card.timer .app-name {
+      color: #4A9EFF;
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <div class="display" id="display">00:00.00</div>
-    <div class="buttons">
-      <button id="startStopBtn" onclick="toggleStartStop()">スタート</button>
-      <button id="resetBtn" onclick="reset()">リセット</button>
-    </div>
+  <h1>アプリ一覧</h1>
+  <p>作成したアプリの一覧です</p>
+
+  <div class="apps">
+    <a href="hn-reader.html" class="app-card hn">
+      <div class="app-icon">&#9650;</div>
+      <div class="app-name">HN リーダー</div>
+      <div class="app-desc">HackerNews の最新記事を見やすく表示</div>
+    </a>
+
+    <a href="timer.html" class="app-card timer">
+      <div class="app-icon">&#9200;</div>
+      <div class="app-name">ストップウォッチ</div>
+      <div class="app-desc">シンプルなストップウォッチタイマー</div>
+    </a>
   </div>
-
-  <script>
-    let startTime = 0;
-    let elapsed = 0;
-    let running = false;
-    let rafId = null;
-
-    const display = document.getElementById('display');
-    const btn = document.getElementById('startStopBtn');
-
-    function format(ms) {
-      const totalMs = Math.floor(ms);
-      const minutes = Math.floor(totalMs / 60000);
-      const seconds = Math.floor((totalMs % 60000) / 1000);
-      const centiseconds = Math.floor((totalMs % 1000) / 10);
-      return (
-        String(minutes).padStart(2, '0') + ':' +
-        String(seconds).padStart(2, '0') + '.' +
-        String(centiseconds).padStart(2, '0')
-      );
-    }
-
-    function tick() {
-      display.textContent = format(elapsed + (performance.now() - startTime));
-      rafId = requestAnimationFrame(tick);
-    }
-
-    function toggleStartStop() {
-      if (!running) {
-        startTime = performance.now();
-        running = true;
-        btn.textContent = 'ストップ';
-        btn.classList.add('running');
-        rafId = requestAnimationFrame(tick);
-      } else {
-        elapsed += performance.now() - startTime;
-        running = false;
-        btn.textContent = 'スタート';
-        btn.classList.remove('running');
-        cancelAnimationFrame(rafId);
-        display.textContent = format(elapsed);
-      }
-    }
-
-    function reset() {
-      if (running) {
-        cancelAnimationFrame(rafId);
-        running = false;
-        btn.textContent = 'スタート';
-        btn.classList.remove('running');
-      }
-      elapsed = 0;
-      display.textContent = '00:00.00';
-    }
-  </script>
 </body>
 </html>
